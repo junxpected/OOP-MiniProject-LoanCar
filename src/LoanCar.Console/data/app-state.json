@@ -1,0 +1,83 @@
+{
+  "Users": [
+    {
+      "Id": "3af204a5-b299-4068-844d-be890931f40e",
+      "Name": "\u041D\u043E\u0432\u0430\u0447\u043E\u043A",
+      "DrivingExperienceYears": 1,
+      "HasActiveRental": false
+    },
+    {
+      "Id": "f23224a5-58e8-4606-96f6-62ae0af3aabe",
+      "Name": "\u041F\u0440\u043E\u0444\u0456",
+      "DrivingExperienceYears": 5,
+      "HasActiveRental": false
+    }
+  ],
+  "Vehicles": [
+    {
+      "Type": "ElectricCar",
+      "LicensePlate": "AA0001AA",
+      "Model": "Nissan Leaf",
+      "ClassType": 0,
+      "X": 2,
+      "Y": 3,
+      "IsAvailable": true,
+      "BatteryPercentage": 80,
+      "MaxRangeKm": 200,
+      "CurrentFuelLiters": null,
+      "FuelConsumptionPer100Km": null
+    },
+    {
+      "Type": "CombustionCar",
+      "LicensePlate": "BB0002BB",
+      "Model": "Skoda Octavia",
+      "ClassType": 1,
+      "X": 5,
+      "Y": 5,
+      "IsAvailable": true,
+      "BatteryPercentage": null,
+      "MaxRangeKm": null,
+      "CurrentFuelLiters": 40,
+      "FuelConsumptionPer100Km": 7.5
+    },
+    {
+      "Type": "ElectricCar",
+      "LicensePlate": "CC0003CC",
+      "Model": "Tesla Model S",
+      "ClassType": 2,
+      "X": 4,
+      "Y": 5,
+      "IsAvailable": true,
+      "BatteryPercentage": 90,
+      "MaxRangeKm": 500,
+      "CurrentFuelLiters": null,
+      "FuelConsumptionPer100Km": null
+    },
+    {
+      "Type": "CombustionCar",
+      "LicensePlate": "DD0004DD",
+      "Model": "Renault Master",
+      "ClassType": 3,
+      "X": 10,
+      "Y": 12,
+      "IsAvailable": true,
+      "BatteryPercentage": null,
+      "MaxRangeKm": null,
+      "CurrentFuelLiters": 60,
+      "FuelConsumptionPer100Km": 10
+    }
+  ],
+  "Rentals": [
+    {
+      "Id": "982b23bc-ed50-4fa3-93e4-fffbfd29336e",
+      "UserId": "f23224a5-58e8-4606-96f6-62ae0af3aabe",
+      "VehicleLicensePlate": "CC0003CC",
+      "StartX": 4,
+      "StartY": 5,
+      "StartDate": "2026-05-20T20:17:33.8545516Z",
+      "EndDate": "2026-05-20T20:17:56.142084Z",
+      "TotalPrice": 20,
+      "Status": 1
+    }
+  ]
+}
