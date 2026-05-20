@@ -21,8 +21,10 @@ jobs:
       run: dotnet build --no-restore
     - name: Test + Coverage + Quality gate
       run: dotnet test --no-build --verbosity normal /p:CollectCoverage=true /p:CoverletOutputFormat=opencover /p:CoverletOutput=./tests/LoanCar.Tests/TestResults/coverage/ /p:Threshold=70 /p:ThresholdType=line /p:ThresholdStat=total
+    - name: Locate coverage file
+      run: find . -type f -name "coverage.opencover.xml"
     - name: Upload coverage artifact
       uses: actions/upload-artifact@v4
       with:
         name: coverage-opencover
-        path: tests/LoanCar.Tests/TestResults/coverage/coverage.opencover.xml
+        path: "**/coverage.opencover.xml"
