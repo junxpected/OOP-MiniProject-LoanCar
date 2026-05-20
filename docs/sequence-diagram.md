@@ -1,38 +1,31 @@
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as Користувач
-    participant UI as Консоль
-    participant Auth as AuthService
-    participant Rental as RentalService
-    participant DB as Сховище
+    actor U as Користувач
+    participant UI as Console UI
+    participant RS as RentalService
+    participant VR as VehicleRepository
+    participant RR as RentalRepository
+    participant CTX as AppDataContext
+    participant ST as JsonAppStateStore
 
-    Note over User,DB: Етап 1 - Авторизація
-    User->>UI: Вводить логін
-    UI->>Auth: LoginUser(username)
-    Auth->>DB: GetUser(username)
-    DB-->>Auth: Дані користувача
-    Auth-->>UI: Успішний вхід
+    U->>UI: Обирає "Забронювати авто"
+    UI->>RS: BookNearestCar(user, class, location)
+    RS->>VR: GetAllAvailable(class)
+    VR-->>RS: Available vehicles
+    RS->>RR: Add(rental)
+    RS-->>UI: Result.Success(rental)
 
-    Note over User,DB: Етап 2 - Вибір авто
-    User->>UI: Обирає клас Premium та координати
-    UI->>Rental: GetNearestCars(user, Premium, location)
-    Rental->>Rental: Перевірка стажу більше 2 років
+    U->>UI: Обирає "Повернути авто"
+    UI->>RS: ReturnCar(rentalId, returnLocation)
+    RS->>RR: GetById(rentalId)
+    RS->>RR: Update(rental)
+    RS->>VR: Update(vehicle)
+    RS-->>UI: Result.Success(price)
 
-    alt Стаж менше 2 років
-        Rental-->>UI: Помилка доступ заборонено
-        UI-->>User: Повідомлення про помилку
-    else Стаж більше 2 років
-        Rental->>DB: GetAllAvailableCars(Premium)
-        DB-->>Rental: Список авто
-        Rental-->>UI: Відсортований список
-        UI-->>User: Показує список авто
-
-        Note over User,DB: Етап 3 - Бронювання
-        User->>UI: Обирає авто
-        UI->>Rental: BookCar(user, carId)
-        Rental->>DB: Змінити статус на Booked
-        Rental-->>UI: Успіх
-        UI-->>User: Авто заброньовано
-    end
+    U->>UI: Обирає "Зберегти стан"
+    UI->>CTX: SaveAsync()
+    CTX->>ST: SaveAsync(appState)
+    ST-->>CTX: OK
+    CTX-->>UI: OK
 ```
