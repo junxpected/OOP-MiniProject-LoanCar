@@ -11,13 +11,18 @@ namespace LoanCar.Domain
         public Location CurrentLocation { get; private set; }
         public bool IsAvailable { get; private set; }
 
-        protected Vehicle(string licensePlate, string model, CarClass classType, Location location)
+        protected Vehicle(string licensePlate, string model, CarClass classType, Location location, bool isAvailable = true)
         {
+            if (string.IsNullOrWhiteSpace(licensePlate))
+                throw new ArgumentException("Номер авто не може бути порожнім.", nameof(licensePlate));
+            if (string.IsNullOrWhiteSpace(model))
+                throw new ArgumentException("Модель авто не може бути порожньою.", nameof(model));
+
             LicensePlate = licensePlate;
             Model = model;
             ClassType = classType;
             CurrentLocation = location;
-            IsAvailable = true; // За замовчуванням авто вільне
+            IsAvailable = isAvailable;
         }
 
         public void Book()
@@ -41,8 +46,8 @@ namespace LoanCar.Domain
         public int BatteryPercentage { get; private set; }
         public double MaxRangeKm { get; }
 
-        public ElectricCar(string licensePlate, string model, CarClass classType, Location location, int battery, double maxRange) 
-            : base(licensePlate, model, classType, location)
+        public ElectricCar(string licensePlate, string model, CarClass classType, Location location, int battery, double maxRange, bool isAvailable = true) 
+            : base(licensePlate, model, classType, location, isAvailable)
         {
             BatteryPercentage = battery;
             MaxRangeKm = maxRange;
@@ -60,8 +65,8 @@ namespace LoanCar.Domain
         public double CurrentFuelLiters { get; private set; }
         public double FuelConsumptionPer100Km { get; }
 
-        public CombustionCar(string licensePlate, string model, CarClass classType, Location location, double fuel, double consumption) 
-            : base(licensePlate, model, classType, location)
+        public CombustionCar(string licensePlate, string model, CarClass classType, Location location, double fuel, double consumption, bool isAvailable = true) 
+            : base(licensePlate, model, classType, location, isAvailable)
         {
             CurrentFuelLiters = fuel;
             FuelConsumptionPer100Km = consumption;

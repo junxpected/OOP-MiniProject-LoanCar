@@ -1,77 +1,209 @@
-﻿using System;
+using LoanCar.Application;
 using LoanCar.Domain;
 using LoanCar.Infrastructure;
-using LoanCar.Application;
 
-namespace LoanCar.ConsoleApp
+namespace LoanCar.ConsoleApp;
+
+internal static class Program
 {
-    class Program
+    private static async Task Main()
     {
-        static void Main(string[] args)
+        var store = new JsonAppStateStore();
+        AppDataContext context;
+
+        try
         {
-            // 1. Ініціалізація інфраструктури та сервісів
-            IUserRepository userRepository = new InMemoryUserRepository();
-            IVehicleRepository vehicleRepository = new InMemoryVehicleRepository();
+            context = await AppDataContext.CreateAsync(store);
+        }
+        catch (InvalidDataException exception)
+        {
+            Console.WriteLine($"[ПОМИЛКА ЗАВАНТАЖЕННЯ] {exception.Message}");
+            return;
+        }
 
-            AuthService authService = new AuthService(userRepository);
-            RentalService rentalService = new RentalService(vehicleRepository);
+        IUserRepository userRepository = new UserRepository(context);
+        IVehicleRepository vehicleRepository = new VehicleRepository(context);
+        IRentalRepository rentalRepository = new RentalRepository(context);
+        IPricingStrategy pricingStrategy = new LongTermPricingStrategy();
 
-            Console.WriteLine("=== Вітаємо в NextGen CarSharing ===");
+        var authService = new AuthService(userRepository);
+        var rentalService = new RentalService(vehicleRepository, rentalRepository, userRepository, pricingStrategy);
 
-            // 2. Логін
-            Console.WriteLine("Доступні тестові акаунти: 'Новачок' (стаж 1 рік) або 'Профі' (стаж 5 років)");
-            Console.Write("Введіть ваше ім'я: ");
-            string? username = Console.ReadLine();
+        Console.WriteLine("=== NextGen CarSharing ===");
+        Console.WriteLine("Тестові акаунти: 'Новачок' або 'Профі'");
+        Console.Write("Ім'я: ");
 
-            var loginResult = authService.Login(username ?? "");
+        var loginResult = authService.Login(Console.ReadLine() ?? string.Empty);
+        if (!loginResult.IsSuccess)
+        {
+            Console.WriteLine($"[Помилка] {loginResult.ErrorMessage}");
+            return;
+        }
 
-            if (!loginResult.IsSuccess)
+        var user = loginResult.Value!;
+        Console.WriteLine($"Вітаємо, {user.Name}!");
+
+        var running = true;
+        while (running)
+        {
+            Console.WriteLine();
+            Console.WriteLine("1. Забронювати авто");
+            Console.WriteLine("2. Повернути авто");
+            Console.WriteLine("3. Скасувати активну оренду");
+            Console.WriteLine("4. Мої оренди");
+            Console.WriteLine("5. Аналітика (LINQ)");
+            Console.WriteLine("6. Зберегти стан");
+            Console.WriteLine("0. Вихід");
+            Console.Write("Вибір: ");
+
+            switch (Console.ReadLine()?.Trim())
             {
-                Console.WriteLine($"\n[Помилка] {loginResult.ErrorMessage}");
-                return; // Зупиняємо програму, якщо логін не вдався
-            }
-
-            User currentUser = loginResult.Value!;
-            Console.WriteLine($"\nУспішний вхід! Вітаємо, {currentUser.Name} (Стаж: {currentUser.DrivingExperienceYears} років).");
-
-            // 3. Введення даних для пошуку
-            Console.WriteLine("\n--- Пошук авто ---");
-            Console.Write("Введіть вашу координату X (число, наприклад 3): ");
-            double x = Convert.ToDouble(Console.ReadLine());
-
-            Console.Write("Введіть вашу координату Y (число, наприклад 4): ");
-            double y = Convert.ToDouble(Console.ReadLine());
-            Location userLocation = new Location(x, y);
-
-            Console.WriteLine("\nОберіть клас авто:");
-            Console.WriteLine("1 - Економ (Economy)");
-            Console.WriteLine("2 - Комфорт (Comfort)");
-            Console.WriteLine("3 - Преміум (Premium)");
-            Console.WriteLine("4 - Вантажне (Cargo)");
-            Console.Write("Ваш вибір (1-4): ");
-            
-            int classChoice = Convert.ToInt32(Console.ReadLine());
-            CarClass desiredClass = (CarClass)classChoice;
-
-            // 4. Виконання бізнес-логіки
-            Console.WriteLine("\nШукаємо найближче авто...");
-            var rentalResult = rentalService.FindAndBookNearestCar(currentUser, desiredClass, userLocation);
-
-            // 5. Виведення результату
-            if (rentalResult.IsSuccess)
-            {
-                Vehicle bookedCar = rentalResult.Value!;
-                Console.WriteLine("\n[УСПІХ] Авто успішно заброньовано!");
-                Console.WriteLine($"Модель: {bookedCar.Model} ({bookedCar.LicensePlate})");
-                
-                Console.WriteLine($"Запас ходу: {bookedCar.CalculateRemainingRangeKm():F1} км");
-                
-                Console.WriteLine($"Відстань до авто: {bookedCar.CurrentLocation.CalculateDistanceTo(userLocation):F1} од.");
-            }
-            else
-            {
-                Console.WriteLine($"\n[ВІДМОВА] {rentalResult.ErrorMessage}");
+                case "1":
+                    BookCar(user, rentalService);
+                    break;
+                case "2":
+                    ReturnCar(rentalService);
+                    break;
+                case "3":
+                    CancelRental(rentalService);
+                    break;
+                case "4":
+                    ShowUserRentals(rentalService, user);
+                    break;
+                case "5":
+                    ShowAnalytics(rentalService);
+                    break;
+                case "6":
+                    await SaveStateAsync(context);
+                    break;
+                case "0":
+                    await SaveStateAsync(context);
+                    running = false;
+                    break;
+                default:
+                    Console.WriteLine("Невідома команда.");
+                    break;
             }
         }
+    }
+
+    private static void BookCar(User user, RentalService service)
+    {
+        var location = ReadLocation("координати користувача");
+        Console.WriteLine("Клас: 0-Economy 1-Comfort 2-Premium 3-Cargo");
+        Console.Write("Вибір: ");
+        if (!int.TryParse(Console.ReadLine(), out var classCode) || classCode < 0 || classCode > 3)
+        {
+            Console.WriteLine("Некоректний клас авто.");
+            return;
+        }
+
+        var result = service.BookNearestCar(user, (CarClass)classCode, location);
+        if (!result.IsSuccess)
+        {
+            Console.WriteLine($"[ВІДМОВА] {result.ErrorMessage}");
+            return;
+        }
+
+        var rental = result.Value!;
+        Console.WriteLine($"[УСПІХ] Оренда {rental.Id}");
+        Console.WriteLine($"Авто: {rental.Vehicle.Model} ({rental.Vehicle.LicensePlate})");
+    }
+
+    private static void ReturnCar(RentalService service)
+    {
+        var active = service.GetActiveRentals().ToList();
+        if (active.Count == 0)
+        {
+            Console.WriteLine("Активних оренд немає.");
+            return;
+        }
+
+        var rentalId = SelectRental(active);
+        var location = ReadLocation("координати повернення");
+        var result = service.ReturnCar(rentalId, location);
+        Console.WriteLine(result.IsSuccess
+            ? $"[УСПІХ] Оренду завершено. Вартість: {result.Value!.TotalPrice:C}"
+            : $"[ПОМИЛКА] {result.ErrorMessage}");
+    }
+
+    private static void CancelRental(RentalService service)
+    {
+        var active = service.GetActiveRentals().ToList();
+        if (active.Count == 0)
+        {
+            Console.WriteLine("Активних оренд немає.");
+            return;
+        }
+
+        var rentalId = SelectRental(active);
+        var result = service.CancelRental(rentalId);
+        Console.WriteLine(result.IsSuccess ? "[УСПІХ] Оренду скасовано." : $"[ПОМИЛКА] {result.ErrorMessage}");
+    }
+
+    private static void ShowUserRentals(RentalService service, User user)
+    {
+        var history = service.GetUserHistory(user.Id);
+        if (history.Count == 0)
+        {
+            Console.WriteLine("Історія оренд порожня.");
+            return;
+        }
+
+        foreach (var rental in history)
+            Console.WriteLine($"{rental.Id} | {rental.Vehicle.Model} | {rental.Status} | {rental.StartDate:g}");
+    }
+
+    private static void ShowAnalytics(RentalService service)
+    {
+        Console.WriteLine("Топ класів авто:");
+        foreach (var item in service.GetTopCarClasses())
+            Console.WriteLine($"{item.Class}: {item.Count}");
+
+        Console.WriteLine("Дохід по класах:");
+        foreach (var item in service.GetRevenueByClass())
+            Console.WriteLine($"{item.Key}: {item.Value:C}");
+
+        Console.WriteLine("Авто з низьким запасом ходу:");
+        foreach (var vehicle in service.GetLowRangeVehicles())
+            Console.WriteLine($"{vehicle.Model}: {vehicle.CalculateRemainingRangeKm():F1} км");
+
+        var averageHours = service.GetActiveRentals().DefaultIfEmpty()
+            .Average(rental => rental is null ? 0 : rental.GetDurationHours());
+        Console.WriteLine($"Середня тривалість активної оренди: {averageHours:F1} год");
+    }
+
+    private static async Task SaveStateAsync(AppDataContext context)
+    {
+        try
+        {
+            await context.SaveAsync();
+            Console.WriteLine("[OK] Стан збережено.");
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine($"[ПОМИЛКА ЗБЕРЕЖЕННЯ] {exception.Message}");
+        }
+    }
+
+    private static Guid SelectRental(IReadOnlyList<Rental> rentals)
+    {
+        for (var index = 0; index < rentals.Count; index++)
+            Console.WriteLine($"{index + 1}. {rentals[index].Id} | {rentals[index].Vehicle.Model}");
+
+        Console.Write("Номер оренди: ");
+        if (!int.TryParse(Console.ReadLine(), out var selected) || selected < 1 || selected > rentals.Count)
+            return rentals[0].Id;
+
+        return rentals[selected - 1].Id;
+    }
+
+    private static Location ReadLocation(string prompt)
+    {
+        Console.Write($"Введіть X ({prompt}): ");
+        var x = double.TryParse(Console.ReadLine(), out var xValue) ? xValue : 0;
+        Console.Write($"Введіть Y ({prompt}): ");
+        var y = double.TryParse(Console.ReadLine(), out var yValue) ? yValue : 0;
+        return new Location(x, y);
     }
 }

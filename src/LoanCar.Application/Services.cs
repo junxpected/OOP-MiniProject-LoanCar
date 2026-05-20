@@ -1,61 +1,137 @@
-﻿using System.Linq;
 using LoanCar.Domain;
 
-namespace LoanCar.Application
+namespace LoanCar.Application;
+
+public class AuthService
 {
-    public class AuthService
+    private readonly IUserRepository _userRepository;
+
+    public AuthService(IUserRepository userRepository) => _userRepository = userRepository;
+
+    public Result<User> Login(string username)
     {
-        private readonly IUserRepository _userRepository;
+        var user = _userRepository.GetByName(username);
+        return user is null
+            ? Result<User>.Failure($"Користувача '{username}' не знайдено.")
+            : Result<User>.Success(user);
+    }
+}
 
-        public AuthService(IUserRepository userRepository)
-        {
-            _userRepository = userRepository;
-        }
+public class RentalService
+{
+    private readonly IVehicleRepository _vehicleRepository;
+    private readonly IRentalRepository _rentalRepository;
+    private readonly IUserRepository _userRepository;
+    private readonly IPricingStrategy _pricingStrategy;
 
-        public Result<User> Login(string username)
-        {
-            var user = _userRepository.GetUserByName(username);
-            if (user == null)
-            {
-                return Result<User>.Failure($"Користувача з іменем '{username}' не знайдено.");
-            }
-            return Result<User>.Success(user);
-        }
+    public RentalService(
+        IVehicleRepository vehicleRepository,
+        IRentalRepository rentalRepository,
+        IUserRepository userRepository,
+        IPricingStrategy pricingStrategy)
+    {
+        _vehicleRepository = vehicleRepository;
+        _rentalRepository = rentalRepository;
+        _userRepository = userRepository;
+        _pricingStrategy = pricingStrategy;
     }
 
-    public class RentalService
+    public Result<Rental> BookNearestCar(User user, CarClass desiredClass, Location userLocation)
     {
-        private readonly IVehicleRepository _vehicleRepository;
+        if ((desiredClass == CarClass.Premium || desiredClass == CarClass.Cargo) && !user.CanRentPremiumOrCargo())
+            return Result<Rental>.Failure("Для Premium/Cargo потрібен стаж від 2 років.");
 
-        public RentalService(IVehicleRepository vehicleRepository)
-        {
-            _vehicleRepository = vehicleRepository;
-        }
+        if (user.HasActiveRental)
+            return Result<Rental>.Failure("Ви вже маєте активну оренду.");
 
-        public Result<Vehicle> FindAndBookNearestCar(User user, CarClass desiredClass, Location userLocation)
-        {
-            if ((desiredClass == CarClass.Premium || desiredClass == CarClass.Cargo) && !user.CanRentPremiumOrCargo())
-            {
-                return Result<Vehicle>.Failure("Доступ заборонено. Для преміум та вантажних авто потрібен стаж від 2 років.");
-            }
+        var nearest = _vehicleRepository
+            .GetAllAvailable(desiredClass)
+            .OrderBy(v => v.CurrentLocation.CalculateDistanceTo(userLocation))
+            .FirstOrDefault();
 
-            // 2. Отримання доступних авто з репозиторію
-            var availableCars = _vehicleRepository.GetAllAvailable(desiredClass).ToList();
-            if (!availableCars.Any())
-            {
-                return Result<Vehicle>.Failure("На жаль, немає доступних авто обраного класу.");
-            }
+        if (nearest is null)
+            return Result<Rental>.Failure("Немає доступних авто обраного класу.");
 
-            // 3. Пошук найближчого авто
-            var nearestCar = availableCars
-                .OrderBy(c => c.CurrentLocation.CalculateDistanceTo(userLocation))
-                .First();
+        nearest.Book();
+        user.StartRental();
+        _vehicleRepository.Update(nearest);
+        _userRepository.Update(user);
 
-            // 4. Зміна статусу та збереження
-            nearestCar.Book();
-            _vehicleRepository.Update(nearestCar);
-
-            return Result<Vehicle>.Success(nearestCar);
-        }
+        var rental = new Rental(user, nearest, userLocation, DateTime.UtcNow);
+        _rentalRepository.Add(rental);
+        return Result<Rental>.Success(rental);
     }
+
+    public Result<Rental> ReturnCar(Guid rentalId, Location returnLocation)
+    {
+        var rental = _rentalRepository.GetById(rentalId);
+        if (rental is null)
+            return Result<Rental>.Failure("Оренду не знайдено.");
+        if (rental.Status != RentalStatus.Active)
+            return Result<Rental>.Failure("Повернути можна лише активну оренду.");
+        if (rental.GetDurationHours() > Rental.MaxRentalDays * 24)
+            return Result<Rental>.Failure($"Оренда перевищила максимально дозволений термін ({Rental.MaxRentalDays} днів).");
+
+        var endDate = DateTime.UtcNow;
+        var hours = Math.Ceiling((endDate - rental.StartDate).TotalHours);
+        var price = _pricingStrategy.Calculate(rental.Vehicle, hours);
+
+        rental.Complete(endDate, price);
+        rental.Vehicle.CompleteRental(returnLocation);
+        rental.User.EndRental();
+
+        _rentalRepository.Update(rental);
+        _vehicleRepository.Update(rental.Vehicle);
+        _userRepository.Update(rental.User);
+
+        return Result<Rental>.Success(rental);
+    }
+
+    public Result<Rental> CancelRental(Guid rentalId)
+    {
+        var rental = _rentalRepository.GetById(rentalId);
+        if (rental is null)
+            return Result<Rental>.Failure("Оренду не знайдено.");
+        if (rental.Status != RentalStatus.Active)
+            return Result<Rental>.Failure("Скасувати можна лише активну оренду.");
+        if ((DateTime.UtcNow - rental.StartDate).TotalMinutes > 15)
+            return Result<Rental>.Failure("Скасування можливе лише протягом 15 хвилин після бронювання.");
+
+        rental.Cancel();
+        rental.Vehicle.CompleteRental(rental.Vehicle.CurrentLocation);
+        rental.User.EndRental();
+
+        _rentalRepository.Update(rental);
+        _vehicleRepository.Update(rental.Vehicle);
+        _userRepository.Update(rental.User);
+
+        return Result<Rental>.Success(rental);
+    }
+
+    public IReadOnlyCollection<Rental> GetActiveRentals() =>
+        _rentalRepository.GetAll().Where(r => r.Status == RentalStatus.Active).ToList();
+
+    public IReadOnlyCollection<Rental> GetUserHistory(Guid userId) =>
+        _rentalRepository.GetByUser(userId).OrderByDescending(r => r.StartDate).ToList();
+
+    public IReadOnlyCollection<(CarClass Class, int Count)> GetTopCarClasses(int top = 3) =>
+        _rentalRepository.GetAll()
+            .GroupBy(r => r.Vehicle.ClassType)
+            .Select(group => (group.Key, group.Count()))
+            .OrderByDescending(item => item.Item2)
+            .Take(top)
+            .Select(item => (Class: item.Key, Count: item.Item2))
+            .ToList();
+
+    public IReadOnlyDictionary<CarClass, decimal> GetRevenueByClass() =>
+        _rentalRepository.GetAll()
+            .Where(r => r.Status == RentalStatus.Completed)
+            .GroupBy(r => r.Vehicle.ClassType)
+            .ToDictionary(group => group.Key, group => group.Sum(r => r.TotalPrice));
+
+    public IReadOnlyCollection<Vehicle> GetLowRangeVehicles(double thresholdKm = 50) =>
+        _vehicleRepository.GetAll()
+            .Where(vehicle => vehicle.CalculateRemainingRangeKm() < thresholdKm)
+            .OrderBy(vehicle => vehicle.CalculateRemainingRangeKm())
+            .ToList();
 }
