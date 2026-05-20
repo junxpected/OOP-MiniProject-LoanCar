@@ -231,6 +231,41 @@ public sealed class AppDataContext
     public Task SaveAsync(CancellationToken cancellationToken = default) =>
         _store.SaveAsync(new AppState { Users = Users, Vehicles = Vehicles, Rentals = Rentals }, cancellationToken);
 
+    public async Task SaveWithRetryAsync(
+        int maxAttempts = 3,
+        Action<string>? trace = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (maxAttempts < 1)
+            throw new ArgumentOutOfRangeException(nameof(maxAttempts));
+
+        Exception? lastError = null;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                await SaveAsync(cancellationToken);
+                return;
+            }
+            catch (IOException error)
+            {
+                lastError = error;
+                trace?.Invoke($"Save attempt {attempt}/{maxAttempts} failed: {error.Message}");
+                if (attempt == maxAttempts) break;
+                await Task.Delay(50, cancellationToken);
+            }
+            catch (UnauthorizedAccessException error)
+            {
+                lastError = error;
+                trace?.Invoke($"Save attempt {attempt}/{maxAttempts} failed: {error.Message}");
+                if (attempt == maxAttempts) break;
+                await Task.Delay(50, cancellationToken);
+            }
+        }
+
+        throw new IOException($"Не вдалося зберегти стан після {maxAttempts} спроб.", lastError);
+    }
+
     public static async Task<AppDataContext> CreateAsync(JsonAppStateStore store, CancellationToken cancellationToken = default)
     {
         var loaded = await store.LoadAsync(cancellationToken);
