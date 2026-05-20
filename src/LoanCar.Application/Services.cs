@@ -1,4 +1,4 @@
-using LoanCar.Domain;
+﻿using LoanCar.Domain;
 
 namespace LoanCar.Application;
 
@@ -8,6 +8,7 @@ public class AuthService
 
     public AuthService(IUserRepository userRepository) => _userRepository = userRepository;
 
+    /// Авторизує користувача за іменем.
     public Result<User> Login(string username)
     {
         var user = _userRepository.GetByName(username);
@@ -39,6 +40,7 @@ public class RentalService
         _clock = clock ?? new SystemClock();
     }
 
+    /// Бронює найближче доступне авто обраного класу.
     public Result<Rental> BookNearestCar(User user, CarClass desiredClass, Location userLocation)
     {
         if ((desiredClass == CarClass.Premium || desiredClass == CarClass.Cargo) && !user.CanRentPremiumOrCargo())
@@ -65,6 +67,7 @@ public class RentalService
         return Result<Rental>.Success(rental);
     }
 
+    /// Завершує активну оренду та рахує вартість.
     public Result<Rental> ReturnCar(Guid rentalId, Location returnLocation)
     {
         var rental = _rentalRepository.GetById(rentalId);
@@ -90,6 +93,7 @@ public class RentalService
         return Result<Rental>.Success(rental);
     }
 
+    /// Скасовує оренду, якщо вона ще активна і не прострочено вікно скасування.
     public Result<Rental> CancelRental(Guid rentalId)
     {
         var rental = _rentalRepository.GetById(rentalId);

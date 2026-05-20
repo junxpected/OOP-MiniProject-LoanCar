@@ -27,5 +27,9 @@
 - [done] Додано `TESTING.md` і `docs/iteration-3.md`.
 
 ## Ітерація 4 (Lab 37) - Реліз та розширення
-- [ ] Впровадження патерну Strategy для динамічного підрахунку вартості оренди (залежно від класу авто).
-- [ ] Фінальний рефакторинг та підготовка до демонстрації проєкту.
+- [done] Фінальний release plan і scope (`docs/release-plan.md`).
+- [done] Фінальний цільовий рефакторинг перед релізом (читабельність + XML comments).
+- [done] Повний пакет документації (`README`, `USER_GUIDE`, `DEVELOPER_GUIDE`, `TESTING`, `CHANGELOG`, `FINAL_REPORT`).
+- [done] Підготовлено демонстраційний пакет (`DEMO`, `PRESENTATION`, `docs/defense-qa.md`).
+- [done] Підготовлено матрицю покриття курсу (`docs/syllabus-coverage.md`).
+- [done] Репозиторій підготовлено до релізу `v1.0.0`.

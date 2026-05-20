@@ -1,35 +1,38 @@
 # LoanCar
 
-Міні-проєкт каршерінгу (OOP, Clean Architecture) з бізнес-правилами, JSON persistence, LINQ-запитами та тестами.
+![CI](https://github.com/junxpected/OOP-MiniProject-LoanCar/actions/workflows/dotnet.yml/badge.svg)
 
-## Що реалізовано (Lab 35)
-- 3 use cases: бронювання, повернення, скасування оренди.
-- JSON збереження/відновлення стану (`LoadAsync/SaveAsync`).
-- Strategy для ціноутворення (`IPricingStrategy`).
-- Меню аналітики з LINQ-запитами та агрегованою статистикою.
-- Розширене тестове покриття для домену, сервісів і persistence.
+Навчальний міні-проєкт з ООП: консольна система каршерінгу з бізнес-правилами, persistence, тестами та quality gate.
 
-## Що додано в Lab 36
-- Test strategy і test matrix (`docs/test-strategy.md`, `docs/test-matrix.md`).
-- Quality refactoring для тестованості (`IClock`, контроль часу в сервісах).
-- Fault handling для збереження: `SaveWithRetryAsync` з trace.
-- 38 автотестів (unit + integration).
-- Coverage + quality gate у CI (threshold line coverage 70%).
+## Функціональність
+- Бронювання найближчого авто з правилами допуску.
+- Повернення авто з розрахунком ціни (Strategy).
+- Скасування оренди в дозволене вікно часу.
+- Збереження/відновлення стану через JSON.
+- Аналітика на LINQ-запитах.
 
-## Запуск
-- `dotnet run --project src/LoanCar.Console`
+## Швидкий старт
+- Запуск: `dotnet run --project src/LoanCar.Console`
+- Тести: `dotnet test`
+- Тести + coverage:  
+  `dotnet test /p:CollectCoverage=true /p:CoverletOutputFormat=opencover /p:CoverletOutput=./TestResults/coverage/`
 
-## Тести
-- `dotnet test`
-- `dotnet test /p:CollectCoverage=true /p:CoverletOutputFormat=opencover /p:CoverletOutput=./TestResults/coverage/`
+## Структура
+- `src/LoanCar.Domain` — сутності та інваріанти.
+- `src/LoanCar.Application` — сервіси, use cases, стратегії.
+- `src/LoanCar.Infrastructure` — JSON persistence та репозиторії.
+- `src/LoanCar.Console` — консольний UI.
+- `tests/LoanCar.Tests` — unit/integration тести.
 
 ## Документація
-- `docs/vision.md`
-- `docs/backlog.md`
-- `docs/iteration-1.md`
-- `docs/iteration-2-plan.md`
-- `docs/iteration-2.md`
-- `docs/test-strategy.md`
-- `docs/test-matrix.md`
-- `docs/iteration-3.md`
+- `USER_GUIDE.md`
+- `DEVELOPER_GUIDE.md`
 - `TESTING.md`
+- `CHANGELOG.md`
+- `FINAL_REPORT.md`
+- `DEMO.md`
+- `PRESENTATION.md`
+- `docs/release-plan.md`
+- `docs/syllabus-coverage.md`
+- `docs/defense-qa.md`
+- `docs/iteration-4.md`
