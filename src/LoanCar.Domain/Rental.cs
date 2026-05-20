@@ -64,9 +64,9 @@ namespace LoanCar.Domain
             Status = RentalStatus.Cancelled;
         }
 
-        public double GetDurationHours()
+        public double GetDurationHours(DateTime? currentTime = null)
         {
-            var end = Status == RentalStatus.Active ? DateTime.Now : EndDate;
+            var end = Status == RentalStatus.Active ? (currentTime ?? DateTime.UtcNow) : EndDate;
             return (end - StartDate).TotalHours;
         }
     }

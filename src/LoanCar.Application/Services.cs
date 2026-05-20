@@ -23,17 +23,20 @@ public class RentalService
     private readonly IRentalRepository _rentalRepository;
     private readonly IUserRepository _userRepository;
     private readonly IPricingStrategy _pricingStrategy;
+    private readonly IClock _clock;
 
     public RentalService(
         IVehicleRepository vehicleRepository,
         IRentalRepository rentalRepository,
         IUserRepository userRepository,
-        IPricingStrategy pricingStrategy)
+        IPricingStrategy pricingStrategy,
+        IClock? clock = null)
     {
         _vehicleRepository = vehicleRepository;
         _rentalRepository = rentalRepository;
         _userRepository = userRepository;
         _pricingStrategy = pricingStrategy;
+        _clock = clock ?? new SystemClock();
     }
 
     public Result<Rental> BookNearestCar(User user, CarClass desiredClass, Location userLocation)
@@ -57,7 +60,7 @@ public class RentalService
         _vehicleRepository.Update(nearest);
         _userRepository.Update(user);
 
-        var rental = new Rental(user, nearest, userLocation, DateTime.UtcNow);
+        var rental = new Rental(user, nearest, userLocation, _clock.UtcNow);
         _rentalRepository.Add(rental);
         return Result<Rental>.Success(rental);
     }
@@ -69,10 +72,10 @@ public class RentalService
             return Result<Rental>.Failure("Оренду не знайдено.");
         if (rental.Status != RentalStatus.Active)
             return Result<Rental>.Failure("Повернути можна лише активну оренду.");
-        if (rental.GetDurationHours() > Rental.MaxRentalDays * 24)
+        if (rental.GetDurationHours(_clock.UtcNow) > Rental.MaxRentalDays * 24)
             return Result<Rental>.Failure($"Оренда перевищила максимально дозволений термін ({Rental.MaxRentalDays} днів).");
 
-        var endDate = DateTime.UtcNow;
+        var endDate = _clock.UtcNow;
         var hours = Math.Ceiling((endDate - rental.StartDate).TotalHours);
         var price = _pricingStrategy.Calculate(rental.Vehicle, hours);
 
@@ -94,7 +97,7 @@ public class RentalService
             return Result<Rental>.Failure("Оренду не знайдено.");
         if (rental.Status != RentalStatus.Active)
             return Result<Rental>.Failure("Скасувати можна лише активну оренду.");
-        if ((DateTime.UtcNow - rental.StartDate).TotalMinutes > 15)
+        if ((_clock.UtcNow - rental.StartDate).TotalMinutes > 15)
             return Result<Rental>.Failure("Скасування можливе лише протягом 15 хвилин після бронювання.");
 
         rental.Cancel();

@@ -25,9 +25,10 @@ internal static class Program
         IVehicleRepository vehicleRepository = new VehicleRepository(context);
         IRentalRepository rentalRepository = new RentalRepository(context);
         IPricingStrategy pricingStrategy = new LongTermPricingStrategy();
+        IClock clock = new SystemClock();
 
         var authService = new AuthService(userRepository);
-        var rentalService = new RentalService(vehicleRepository, rentalRepository, userRepository, pricingStrategy);
+        var rentalService = new RentalService(vehicleRepository, rentalRepository, userRepository, pricingStrategy, clock);
 
         Console.WriteLine("=== NextGen CarSharing ===");
         Console.WriteLine("Тестові акаунти: 'Новачок' або 'Профі'");
@@ -177,7 +178,7 @@ internal static class Program
     {
         try
         {
-            await context.SaveAsync();
+            await context.SaveWithRetryAsync(trace: message => Console.WriteLine($"[TRACE] {message}"));
             Console.WriteLine("[OK] Стан збережено.");
         }
         catch (Exception exception)
