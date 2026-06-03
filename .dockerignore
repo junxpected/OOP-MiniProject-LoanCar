@@ -1,0 +1,13 @@
+bin/
+obj/
+.git/
+.github/
+tests/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.nupkg
+TestResults/
+coverage/
+docs/

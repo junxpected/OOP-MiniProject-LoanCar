@@ -6,7 +6,7 @@ namespace LoanCar.ConsoleApp;
 
 internal static class Program
 {
-    private static async Task Main()
+    private static async Task Main(string[] args)
     {
         var store = new JsonAppStateStore();
         AppDataContext context;
@@ -20,6 +20,21 @@ internal static class Program
             Console.WriteLine($"[ПОМИЛКА ЗАВАНТАЖЕННЯ] {exception.Message}");
             return;
         }
+
+        if (args.Contains("--health", StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine("Healthy");
+            return;
+        }
+
+        Console.CancelKeyPress += (_, eventArgs) =>
+        {
+            eventArgs.Cancel = true;
+            SaveStateOnShutdown(context);
+            Environment.Exit(0);
+        };
+
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => SaveStateOnShutdown(context);
 
         IUserRepository userRepository = new UserRepository(context);
         IVehicleRepository vehicleRepository = new VehicleRepository(context);
@@ -85,6 +100,21 @@ internal static class Program
                     Console.WriteLine("Невідома команда.");
                     break;
             }
+        }
+    }
+
+    private static void SaveStateOnShutdown(AppDataContext context)
+    {
+        try
+        {
+            context.SaveWithRetryAsync(trace: message => Console.WriteLine($"[TRACE] {message}"))
+                .GetAwaiter()
+                .GetResult();
+            Console.WriteLine("[OK] Стан збережено перед завершенням.");
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine($"[ПОМИЛКА ЗАВЕРШЕННЯ] {exception.Message}");
         }
     }
 
